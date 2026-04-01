@@ -77,6 +77,15 @@ body{font-family:'Geist',sans-serif;background:var(--bg);color:var(--text);min-h
 .icon-btn{width:25px;height:25px;border-radius:6px;border:1px solid var(--border2);background:var(--surface);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;transition:all .12s;}
 .icon-btn:hover{background:var(--surface3);}
 .icon-btn.del:hover{background:var(--red-bg);border-color:rgba(192,57,43,.2);}
+.mchip{display:inline-flex;flex-direction:column;align-items:center;padding:8px 14px;border-radius:var(--radius-sm);font-size:11.5px;font-weight:600;cursor:pointer;border:1.5px solid var(--border2);background:var(--surface);color:var(--text-muted);transition:all .15s;margin-right:6px;white-space:nowrap;min-width:70px;}
+.mchip:hover{border-color:var(--ink);color:var(--ink);}
+.mchip.active{background:var(--ink);border-color:var(--ink);color:#f5f2ee;}
+.mchip .mc-lbl{font-size:10px;letter-spacing:.5px;text-transform:uppercase;margin-bottom:3px;opacity:.7;}
+.mchip .mc-amt{font-family:'DM Mono',monospace;font-size:12px;font-weight:700;}
+.mchip .mc-sub{font-family:'DM Mono',monospace;font-size:10px;margin-top:1px;opacity:.75;}
+.filter-summary{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--surface2);border-radius:var(--radius-sm);border:1px solid var(--border);font-size:12.5px;}
+.filter-summary .fs-lbl{color:var(--text-muted);}
+.filter-summary .fs-val{font-weight:700;font-family:'DM Mono',monospace;}
 .pbar{height:5px;background:var(--bg2);border-radius:99px;overflow:hidden;margin-top:6px;}
 .pfill{height:100%;border-radius:99px;transition:width .9s cubic-bezier(.34,1.56,.64,1);}
 .budget-row{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--border);}
@@ -217,20 +226,38 @@ input[type=range]{width:100%;accent-color:var(--ink);cursor:pointer;}
 
     <div class="page" id="page-expenses">
       <div class="g4" id="exp-stats"></div>
+      <!-- Month summary strip -->
+      <div id="exp-month-strip" style="margin-bottom:14px;overflow-x:auto;white-space:nowrap;padding-bottom:4px"></div>
       <div class="card">
-        <div class="sh"><div class="sh-title">All Expenses</div>
+        <div class="sh"><div class="sh-title">Expenses <span id="exp-month-label" style="font-family:'DM Mono',monospace;font-size:13px;color:var(--text-muted);font-weight:400"></span></div>
           <div style="display:flex;gap:8px;align-items:center">
-            <select class="fi fi-select" style="width:140px;padding:6px 9px;font-size:12px" onchange="renderExpTable(this.value)"><option value="">All Categories</option><option>Food</option><option>Transport</option><option>Shopping</option><option>Utilities</option><option>Health</option><option>Entertainment</option><option>Education</option><option>Travel</option><option>Rent/EMI</option><option>Business</option><option>Other</option></select>
+            <select class="fi fi-select" id="exp-month-sel" style="width:130px;padding:6px 9px;font-size:12px" onchange="applyExpFilters()"><option value="">All Months</option></select>
+            <select class="fi fi-select" id="exp-cat-sel" style="width:130px;padding:6px 9px;font-size:12px" onchange="applyExpFilters()"><option value="">All Categories</option><option>Food</option><option>Transport</option><option>Shopping</option><option>Utilities</option><option>Health</option><option>Entertainment</option><option>Education</option><option>Travel</option><option>Rent/EMI</option><option>Business</option><option>Other</option></select>
+            <button class="btn btn-ghost btn-sm" onclick="clearExpFilters()">✕ Clear</button>
             <button class="btn btn-primary btn-sm" onclick="openTxModal('expense')">＋ Add</button>
           </div>
         </div>
+        <div id="exp-filter-summary" style="margin-bottom:12px"></div>
         <div id="exp-table-wrap"></div>
       </div>
     </div>
 
     <div class="page" id="page-income">
       <div class="g3" id="inc-stats"></div>
-      <div class="card"><div class="sh"><div class="sh-title">All Income</div><button class="btn btn-primary btn-sm" onclick="openTxModal('income')">＋ Add Income</button></div><div id="inc-list"></div></div>
+      <!-- Month summary strip -->
+      <div id="inc-month-strip" style="margin-bottom:14px;overflow-x:auto;white-space:nowrap;padding-bottom:4px"></div>
+      <div class="card">
+        <div class="sh"><div class="sh-title">Income <span id="inc-month-label" style="font-family:'DM Mono',monospace;font-size:13px;color:var(--text-muted);font-weight:400"></span></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select class="fi fi-select" id="inc-month-sel" style="width:130px;padding:6px 9px;font-size:12px" onchange="applyIncFilters()"><option value="">All Months</option></select>
+            <select class="fi fi-select" id="inc-cat-sel" style="width:130px;padding:6px 9px;font-size:12px" onchange="applyIncFilters()"><option value="">All Sources</option><option>Salary</option><option>Freelance</option><option>Dividend</option><option>Rental</option><option>Interest</option><option>Bonus</option><option>Gift</option><option>Other</option></select>
+            <button class="btn btn-ghost btn-sm" onclick="clearIncFilters()">✕ Clear</button>
+            <button class="btn btn-primary btn-sm" onclick="openTxModal('income')">＋ Add</button>
+          </div>
+        </div>
+        <div id="inc-filter-summary" style="margin-bottom:12px"></div>
+        <div id="inc-list"></div>
+      </div>
     </div>
 
     <div class="page" id="page-budget">
@@ -458,7 +485,7 @@ function go(p,el){
 }
 function renderPage(p){
   if(p==='dashboard')renderDash();
-  else if(p==='expenses'){renderExpStats();renderExpTable('');}
+  else if(p==='expenses'){renderExpStats();applyExpFilters();}
   else if(p==='income')renderIncome();
   else if(p==='budget')renderBudgetPage();
   else if(p==='investments')renderInvestments();
@@ -520,6 +547,21 @@ function txRow(t){
 }
 
 // ===== EXPENSES =====
+// ===== MONTH UTILS =====
+function getMonthsForType(type){
+  const keys=[...new Set(txns.filter(t=>t.type===type&&t.date).map(t=>mKey(t.date)))].sort((a,b)=>b.localeCompare(a));
+  return keys;
+}
+function fmtMonthKey(mk){const d=new Date(mk+'-01');return d.toLocaleString('en-IN',{month:'short',year:'2-digit'});}
+function populateMonthSel(selId,type){
+  const sel=document.getElementById(selId);if(!sel)return;
+  const cur=sel.value;
+  const months=getMonthsForType(type);
+  sel.innerHTML=`<option value="">All Months</option>`+months.map(m=>`<option value="${m}">${fmtMonthKey(m)}</option>`).join('');
+  if(months.includes(cur))sel.value=cur;
+}
+
+// ===== EXPENSES =====
 function renderExpStats(){
   const exp=txns.filter(t=>t.type==='expense');
   const mExp=exp.filter(t=>mKey(t.date)===thisMonth()).reduce((s,t)=>s+t.amount,0);
@@ -528,13 +570,53 @@ function renderExpStats(){
   const cats={};exp.forEach(t=>{cats[t.category]=(cats[t.category]||0)+1;});
   const top=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
   document.getElementById('exp-stats').innerHTML=`<div class="stat"><div class="stat-lbl">This Month</div><div class="stat-val" style="color:var(--red)">${fmtINR(mExp,true)}</div></div><div class="stat"><div class="stat-lbl">Transactions</div><div class="stat-val">${mCount}</div></div><div class="stat"><div class="stat-lbl">Avg/Day</div><div class="stat-val">${fmtINR(avgDay,true)}</div></div><div class="stat"><div class="stat-lbl">Top Category</div><div class="stat-val" style="font-size:16px">${top?catIcon(top[0])+' '+top[0]:'–'}</div></div>`;
+  // month strip
+  populateMonthSel('exp-month-sel','expense');
+  renderExpMonthStrip();
 }
-function renderExpTable(filter){
+function renderExpMonthStrip(){
+  const months=getMonthsForType('expense');
+  const strip=document.getElementById('exp-month-strip');
+  if(!months.length){strip.innerHTML='';return;}
+  const selM=document.getElementById('exp-month-sel')?.value||'';
+  strip.innerHTML=months.map(m=>{
+    const exp=txns.filter(t=>t.type==='expense'&&mKey(t.date)===m);
+    const total=exp.reduce((s,t)=>s+t.amount,0);
+    const cnt=exp.length;
+    return `<div class="mchip${selM===m?' active':''}" onclick="selectExpMonth('${m}')"><div class="mc-lbl">${fmtMonthKey(m)}</div><div class="mc-amt">${fmtINR(total,true)}</div><div class="mc-sub">${cnt} txn${cnt!==1?'s':''}</div></div>`;
+  }).join('');
+}
+function selectExpMonth(m){
+  const sel=document.getElementById('exp-month-sel');
+  if(sel)sel.value=(sel.value===m?'':m);
+  applyExpFilters();
+}
+function applyExpFilters(){
+  renderExpMonthStrip();
+  const mf=document.getElementById('exp-month-sel')?.value||'';
+  const cf=document.getElementById('exp-cat-sel')?.value||'';
+  // label
+  const parts=[];if(mf)parts.push(fmtMonthKey(mf));if(cf)parts.push(cf);
+  document.getElementById('exp-month-label').textContent=parts.length?'· '+parts.join(', '):'';
+  renderExpTable(mf,cf);
+}
+function clearExpFilters(){
+  const ms=document.getElementById('exp-month-sel');const cs=document.getElementById('exp-cat-sel');
+  if(ms)ms.value='';if(cs)cs.value='';applyExpFilters();
+}
+function renderExpTable(monthFilter,catFilter){
   let list=txns.filter(t=>t.type==='expense');
-  if(filter)list=list.filter(t=>t.category===filter);
+  if(monthFilter)list=list.filter(t=>mKey(t.date)===monthFilter);
+  if(catFilter)list=list.filter(t=>t.category===catFilter);
   list=list.sort((a,b)=>new Date(b.date)-new Date(a.date));
+  // filter summary bar
+  const fsEl=document.getElementById('exp-filter-summary');
+  if((monthFilter||catFilter)&&list.length){
+    const tot=list.reduce((s,t)=>s+t.amount,0);
+    fsEl.innerHTML=`<div class="filter-summary"><span class="fs-lbl">Showing ${list.length} transaction${list.length!==1?'s':''}</span><span style="color:var(--border2)">|</span><span class="fs-lbl">Total spent:</span><span class="fs-val down">${fmtINR(tot)}</span>${monthFilter?`<span style="color:var(--border2)">|</span><span class="fs-lbl">Month:</span><span class="fs-val">${fmtMonthKey(monthFilter)}</span>`:''}${catFilter?`<span style="color:var(--border2)">|</span><span class="fs-lbl">Category:</span><span class="fs-val">${catFilter}</span>`:''}</div>`;
+  } else { fsEl.innerHTML=''; }
   const w=document.getElementById('exp-table-wrap');
-  w.innerHTML=list.length?`<div class="tx-list">${list.map(t=>txRow(t)).join('')}</div>`:`<div class="empty"><div class="emi">💸</div><p>No expenses here yet.</p><button class="btn btn-primary btn-sm" onclick="openTxModal('expense')">＋ Add Expense</button></div>`;
+  w.innerHTML=list.length?`<div class="tx-list">${list.map(t=>txRow(t)).join('')}</div>`:`<div class="empty"><div class="emi">💸</div><p>${(monthFilter||catFilter)?'No expenses match these filters.':'No expenses yet.'}</p><button class="btn btn-primary btn-sm" onclick="openTxModal('expense')">＋ Add Expense</button></div>`;
 }
 
 // ===== INCOME =====
@@ -543,8 +625,46 @@ function renderIncome(){
   const mInc=inc.filter(t=>mKey(t.date)===thisMonth()).reduce((s,t)=>s+t.amount,0);
   const yInc=inc.filter(t=>(t.date||'').startsWith(new Date().getFullYear()+'')).reduce((s,t)=>s+t.amount,0);
   document.getElementById('inc-stats').innerHTML=`<div class="stat"><div class="stat-lbl">This Month</div><div class="stat-val up">${fmtINR(mInc,true)}</div></div><div class="stat"><div class="stat-lbl">This Year</div><div class="stat-val">${fmtINR(yInc,true)}</div></div><div class="stat"><div class="stat-lbl">Total Entries</div><div class="stat-val">${inc.length}</div></div>`;
-  const list=inc.sort((a,b)=>new Date(b.date)-new Date(a.date));
-  document.getElementById('inc-list').innerHTML=list.length?`<div class="tx-list">${list.map(t=>txRow(t)).join('')}</div>`:`<div class="empty"><div class="emi">💰</div><p>No income entries yet.</p><button class="btn btn-primary btn-sm" onclick="openTxModal('income')">＋ Add Income</button></div>`;
+  populateMonthSel('inc-month-sel','income');
+  renderIncMonthStrip();
+  applyIncFilters();
+}
+function renderIncMonthStrip(){
+  const months=getMonthsForType('income');
+  const strip=document.getElementById('inc-month-strip');
+  if(!months.length){strip.innerHTML='';return;}
+  const selM=document.getElementById('inc-month-sel')?.value||'';
+  strip.innerHTML=months.map(m=>{
+    const inc=txns.filter(t=>t.type==='income'&&mKey(t.date)===m);
+    const total=inc.reduce((s,t)=>s+t.amount,0);const cnt=inc.length;
+    return `<div class="mchip${selM===m?' active':''}" onclick="selectIncMonth('${m}')"><div class="mc-lbl">${fmtMonthKey(m)}</div><div class="mc-amt">${fmtINR(total,true)}</div><div class="mc-sub">${cnt} entr${cnt!==1?'ies':'y'}</div></div>`;
+  }).join('');
+}
+function selectIncMonth(m){
+  const sel=document.getElementById('inc-month-sel');
+  if(sel)sel.value=(sel.value===m?'':m);
+  applyIncFilters();
+}
+function applyIncFilters(){
+  renderIncMonthStrip();
+  const mf=document.getElementById('inc-month-sel')?.value||'';
+  const cf=document.getElementById('inc-cat-sel')?.value||'';
+  const parts=[];if(mf)parts.push(fmtMonthKey(mf));if(cf)parts.push(cf);
+  document.getElementById('inc-month-label').textContent=parts.length?'· '+parts.join(', '):'';
+  let list=txns.filter(t=>t.type==='income');
+  if(mf)list=list.filter(t=>mKey(t.date)===mf);
+  if(cf)list=list.filter(t=>t.category===cf);
+  list=list.sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const fsEl=document.getElementById('inc-filter-summary');
+  if((mf||cf)&&list.length){
+    const tot=list.reduce((s,t)=>s+t.amount,0);
+    fsEl.innerHTML=`<div class="filter-summary"><span class="fs-lbl">Showing ${list.length} entr${list.length!==1?'ies':'y'}</span><span style="color:var(--border2)">|</span><span class="fs-lbl">Total earned:</span><span class="fs-val up">${fmtINR(tot)}</span>${mf?`<span style="color:var(--border2)">|</span><span class="fs-lbl">Month:</span><span class="fs-val">${fmtMonthKey(mf)}</span>`:''}${cf?`<span style="color:var(--border2)">|</span><span class="fs-lbl">Source:</span><span class="fs-val">${cf}</span>`:''}</div>`;
+  } else { fsEl.innerHTML=''; }
+  document.getElementById('inc-list').innerHTML=list.length?`<div class="tx-list">${list.map(t=>txRow(t)).join('')}</div>`:`<div class="empty"><div class="emi">💰</div><p>${(mf||cf)?'No income matches these filters.':'No income entries yet.'}</p><button class="btn btn-primary btn-sm" onclick="openTxModal('income')">＋ Add Income</button></div>`;
+}
+function clearIncFilters(){
+  const ms=document.getElementById('inc-month-sel');const cs=document.getElementById('inc-cat-sel');
+  if(ms)ms.value='';if(cs)cs.value='';applyIncFilters();
 }
 
 // ===== BUDGET =====
